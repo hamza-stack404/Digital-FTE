@@ -1,0 +1,305 @@
+# Agent Skill Schema
+
+## YAML Frontmatter Schema
+
+```yaml
+---
+# Required fields
+skill-name: "file-processor"        # Unique identifier (lowercase-with-hyphens)
+version: "1.0.0"                     # Semantic version (MAJOR.MINOR.PATCH)
+purpose: "Process inbox files and determine routing"  # 10-200 chars
+
+# Input parameters (1-10 inputs)
+inputs:
+  - name: "file_path"                # Parameter name (lowercase_with_underscores)
+    type: "string"                   # Type: string, integer, boolean, list, object
+    required: true                   # Boolean: is this parameter required?
+    description: "Path to inbox file to process"  # Clear description
+
+# Output values (1-10 outputs)
+outputs:
+  - name: "destination"              # Output name (lowercase_with_underscores)
+    type: "string"                   # Type: string, integer, boolean, list, object
+    description: "Target folder (Needs_Action, Done, Errors)"  # Clear description
+  - name: "reasoning"
+    type: "string"
+    description: "Explanation of routing decision"
+
+# Optional fields
+tags:                                # Categorization tags (optional)
+  - "processing"
+  - "routing"
+  - "core"
+author: "Digital FTE Team"           # Skill creator (optional)
+created-at: "2026-02-16T12:00:00Z"  # When skill was created (optional)
+---
+```
+
+## Markdown Body
+
+The body contains the skill description, logic, examples, and error handling.
+
+```markdown
+# Skill: [Skill Name]
+
+## Description
+
+Detailed explanation of what the skill does, when to use it, and what problems it solves.
+
+## Logic
+
+Step-by-step algorithm or decision tree:
+
+1. Step 1: What happens first
+2. Step 2: What happens next
+3. Step 3: Decision point (if X then Y, else Z)
+4. Step 4: Final action
+
+## Examples
+
+### Example 1: [Scenario Name]
+
+**Input**:
+```yaml
+file_path: "Inbox/20260216_143000_gmail_email_abc123.md"
+```
+
+**Output**:
+```yaml
+destination: "Needs_Action"
+reasoning: "Email from boss requires urgent response"
+```
+
+### Example 2: [Another Scenario]
+
+**Input**:
+```yaml
+file_path: "Inbox/20260216_150000_filesystem_file_xyz789.md"
+```
+
+**Output**:
+```yaml
+destination: "Done"
+reasoning: "Invoice already processed, archiving"
+```
+
+## Error Handling
+
+How the skill handles edge cases and errors:
+
+- **Invalid file path**: Return error with message "File not found"
+- **Malformed YAML**: Return error with message "Invalid frontmatter"
+- **Ambiguous routing**: Default to "Needs_Action" for human review
+
+## Dependencies
+
+Other skills or resources this skill depends on:
+- None (standalone skill)
+
+## Version History
+
+- **1.0.0** (2026-02-16): Initial release
+```
+
+## Validation Rules
+
+1. **skill-name**: Must be unique, lowercase-with-hyphens, 3-50 characters
+2. **version**: Must follow semantic versioning (MAJOR.MINOR.PATCH)
+3. **purpose**: Must be 10-200 characters, clear and specific
+4. **inputs**: Must have 1-10 items, each with name, type, required, description
+5. **outputs**: Must have 1-10 items, each with name, type, description
+6. **Input/output names**: Must be lowercase_with_underscores
+7. **Input/output types**: Must be valid type (string, integer, boolean, list, object)
+
+## Example: File Processor Skill
+
+**File**: `Skills/file_processor.md`
+
+```markdown
+---
+skill-name: "file-processor"
+version: "1.0.0"
+purpose: "Analyze inbox files and determine appropriate routing destination"
+inputs:
+  - name: "file_path"
+    type: "string"
+    required: true
+    description: "Absolute or relative path to inbox file"
+outputs:
+  - name: "destination"
+    type: "string"
+    description: "Target folder: Needs_Action, Done, or Errors"
+  - name: "priority"
+    type: "string"
+    description: "Priority level: high, medium, or low"
+  - name: "reasoning"
+    type: "string"
+    description: "Explanation of routing decision"
+tags:
+  - "processing"
+  - "routing"
+  - "core"
+author: "Digital FTE Team"
+created-at: "2026-02-16T12:00:00Z"
+---
+
+# Skill: File Processor
+
+## Description
+
+The File Processor skill analyzes inbox files (emails or filesystem items) and determines where they should be routed. It reads the file's YAML frontmatter and content, applies routing rules from Company_Handbook.md, and returns a destination folder with reasoning.
+
+This is a core skill used by Claude for every inbox item.
+
+## Logic
+
+1. **Read file**: Parse YAML frontmatter and markdown body
+2. **Validate**: Check required fields are present (created-at, source-type, file-id)
+3. **Extract metadata**: Get source-type, sender/path, content preview
+4. **Apply routing rules**:
+   - Check Company_Handbook.md for custom rules
+   - Apply default rules if no custom rules match
+5. **Determine priority**:
+   - High: Emails from boss, urgent keywords, deadlines
+   - Medium: Regular work items, invoices, documents
+   - Low: Newsletters, FYI items, archived content
+6. **Return decision**: destination, priority, reasoning
+
+## Routing Rules (Default)
+
+### Needs_Action
+- Emails requiring response
+- Documents requiring review/approval
+- Items with urgent keywords ("urgent", "asap", "deadline")
+- Items from VIP senders (defined in Company_Handbook.md)
+
+### Done
+- Newsletters and marketing emails
+- FYI items with no action required
+- Duplicate items (already processed)
+- Items explicitly marked as "archive"
+
+### Errors
+- Malformed YAML frontmatter
+- Missing required fields
+- Corrupted file content
+- Unrecognized source-type
+
+## Examples
+
+### Example 1: Urgent Email from Boss
+
+**Input**:
+```yaml
+file_path: "Inbox/20260216_143000_gmail_email_abc123.md"
+```
+
+**File Content** (frontmatter):
+```yaml
+source-type: "gmail"
+source-metadata:
+  from: "boss@company.com"
+  subject: "Urgent: Q1 Report Needed"
+```
+
+**Output**:
+```yaml
+destination: "Needs_Action"
+priority: "high"
+reasoning: "Email from boss (VIP sender) with urgent keyword in subject. Requires immediate response."
+```
+
+### Example 2: Newsletter
+
+**Input**:
+```yaml
+file_path: "Inbox/20260216_160000_gmail_email_xyz789.md"
+```
+
+**File Content** (frontmatter):
+```yaml
+source-type: "gmail"
+source-metadata:
+  from: "newsletter@techblog.com"
+  subject: "Weekly Tech News Roundup"
+```
+
+**Output**:
+```yaml
+destination: "Done"
+priority: "low"
+reasoning: "Newsletter from non-VIP sender. No action required, archiving."
+```
+
+### Example 3: Invoice Document
+
+**Input**:
+```yaml
+file_path: "Inbox/20260216_150000_filesystem_file_abc456.md"
+```
+
+**File Content** (frontmatter):
+```yaml
+source-type: "filesystem"
+source-metadata:
+  file-name: "invoice_jan2026.pdf"
+  file-type: "application/pdf"
+```
+
+**Output**:
+```yaml
+destination: "Needs_Action"
+priority: "medium"
+reasoning: "Invoice document requires review and approval. Standard priority for financial documents."
+```
+
+## Error Handling
+
+### Invalid File Path
+```yaml
+destination: "Errors"
+priority: "low"
+reasoning: "File not found at specified path"
+```
+
+### Malformed YAML
+```yaml
+destination: "Errors"
+priority: "low"
+reasoning: "Invalid YAML frontmatter, cannot parse file"
+```
+
+### Missing Required Fields
+```yaml
+destination: "Errors"
+priority: "low"
+reasoning: "Missing required field: source-type"
+```
+
+### Ambiguous Routing
+When routing is unclear, default to Needs_Action for human review:
+```yaml
+destination: "Needs_Action"
+priority: "medium"
+reasoning: "Unable to determine routing automatically, requires human review"
+```
+
+## Dependencies
+
+- **Company_Handbook.md**: Custom routing rules and VIP sender list
+- **YAML parser**: For reading frontmatter
+- **File system access**: For reading inbox files
+
+## Version History
+
+- **1.0.0** (2026-02-16): Initial release with basic routing logic
+```
+
+## Bronze Tier Required Skills
+
+1. **file_processor** - Route inbox items to appropriate folders
+2. **dashboard_updater** - Update Dashboard.md with current statistics
+3. **log_writer** - Write structured log entries to /Logs
+4. **task_manager** - Move files between folders and update status
+
+Each skill should follow this schema format.

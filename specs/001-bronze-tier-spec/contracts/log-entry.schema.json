@@ -1,0 +1,248 @@
+# Log Entry Schema (JSON)
+
+## JSON Schema
+
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["timestamp", "level", "component", "message", "metadata"],
+  "properties": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp with milliseconds (e.g., 2026-02-16T14:30:00.123Z)"
+    },
+    "level": {
+      "type": "string",
+      "enum": ["INFO", "WARNING", "ERROR"],
+      "description": "Log severity level"
+    },
+    "component": {
+      "type": "string",
+      "description": "Component that generated the log (e.g., gmail_watcher, claude, file_processor)"
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Human-readable log message"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Component-specific structured data",
+      "properties": {
+        "file_id": {
+          "type": "string",
+          "description": "Related file identifier (optional)"
+        },
+        "action": {
+          "type": "string",
+          "description": "Action performed (optional)"
+        },
+        "error_code": {
+          "type": "string",
+          "description": "Error code if level is ERROR (optional)"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "description": "Operation duration in milliseconds (optional)"
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}
+```
+
+## Log File Format
+
+Log entries are stored in daily log files, one JSON object per line (JSONL format).
+
+**File**: `Logs/YYYYMMDD_component_log.md`
+
+**Example**: `Logs/20260216_gmail_watcher_log.md`
+
+**Format**: Each line is a complete JSON object (newline-delimited JSON)
+
+```json
+{"timestamp":"2026-02-16T14:30:00.123Z","level":"INFO","component":"gmail_watcher","message":"Started Gmail watcher","metadata":{"version":"1.0.0","check_interval":30}}
+{"timestamp":"2026-02-16T14:30:15.456Z","level":"INFO","component":"gmail_watcher","message":"Fetched 3 new messages","metadata":{"message_count":3,"history_id":"12345678"}}
+{"timestamp":"2026-02-16T14:30:16.789Z","level":"INFO","component":"gmail_watcher","message":"Created inbox item","metadata":{"file_id":"msg_abc123","source":"boss@company.com","destination":"Inbox/20260216_143000_gmail_email_abc123.md"}}
+```
+
+## Log Levels
+
+### INFO
+Normal operations, successful actions, status updates.
+
+**Examples**:
+- Watcher started/stopped
+- File created/moved/processed
+- API call succeeded
+- Configuration loaded
+
+### WARNING
+Recoverable errors, degraded performance, retry attempts.
+
+**Examples**:
+- Rate limit hit (will retry)
+- Network timeout (retrying with backoff)
+- File already exists (skipping)
+- Disk space below 5GB (approaching threshold)
+
+### ERROR
+Failures requiring attention, unrecoverable errors.
+
+**Examples**:
+- Authentication failed
+- Disk full (cannot write files)
+- Invalid configuration
+- API quota exceeded
+- File corruption detected
+
+## Example Log Entries
+
+### INFO: Successful File Creation
+
+```json
+{
+  "timestamp": "2026-02-16T14:30:16.789Z",
+  "level": "INFO",
+  "component": "gmail_watcher",
+  "message": "Created inbox item from email",
+  "metadata": {
+    "file_id": "msg_abc123",
+    "source": "boss@company.com",
+    "subject": "Urgent: Q1 Report Needed",
+    "destination": "Inbox/20260216_143000_gmail_email_abc123.md",
+    "duration_ms": 45
+  }
+}
+```
+
+### WARNING: Rate Limit Hit
+
+```json
+{
+  "timestamp": "2026-02-16T14:35:22.456Z",
+  "level": "WARNING",
+  "component": "gmail_watcher",
+  "message": "Gmail API rate limit hit, retrying with backoff",
+  "metadata": {
+    "error_code": "RATE_LIMIT_EXCEEDED",
+    "retry_attempt": 1,
+    "backoff_seconds": 2,
+    "quota_remaining": 0
+  }
+}
+```
+
+### ERROR: Authentication Failed
+
+```json
+{
+  "timestamp": "2026-02-16T14:40:10.123Z",
+  "level": "ERROR",
+  "component": "gmail_watcher",
+  "message": "Gmail authentication failed, credentials invalid",
+  "metadata": {
+    "error_code": "AUTH_FAILED",
+    "error_details": "Token expired or revoked",
+    "action_required": "Re-authenticate using OAuth2 flow",
+    "credentials_path": "Config/.env"
+  }
+}
+```
+
+### INFO: Claude Processing
+
+```json
+{
+  "timestamp": "2026-02-16T15:00:30.789Z",
+  "level": "INFO",
+  "component": "claude",
+  "message": "Processed inbox item and created action",
+  "metadata": {
+    "file_id": "msg_abc123",
+    "skill_used": "file_processor",
+    "source_file": "Inbox/20260216_143000_gmail_email_abc123.md",
+    "destination": "Needs_Action/20260216_150000_respond-to-boss-email.md",
+    "reasoning": "Email from boss requires urgent response with Q1 report",
+    "priority": "high",
+    "duration_ms": 1250
+  }
+}
+```
+
+### INFO: Dashboard Update
+
+```json
+{
+  "timestamp": "2026-02-16T15:05:45.123Z",
+  "level": "INFO",
+  "component": "dashboard_updater",
+  "message": "Updated dashboard statistics",
+  "metadata": {
+    "inbox_count": 2,
+    "needs_action_count": 3,
+    "in_progress_count": 1,
+    "done_count": 15,
+    "last_watcher_event": "2026-02-16T15:00:00Z",
+    "error_count_24h": 0,
+    "duration_ms": 23
+  }
+}
+```
+
+## Validation Rules
+
+1. **timestamp**: Must be valid ISO 8601 with milliseconds and timezone
+2. **level**: Must be exactly "INFO", "WARNING", or "ERROR" (uppercase)
+3. **component**: Must be non-empty string, lowercase with underscores
+4. **message**: Must be 1-500 characters, human-readable
+5. **metadata**: Must be valid JSON object, can contain any additional fields
+6. **file_id**: If present in metadata, should reference an existing file
+
+## Log File Management
+
+### Daily Rotation
+- New log file created each day: `YYYYMMDD_component_log.md`
+- Previous day's logs remain accessible
+- No automatic deletion (manual archiving after 30 days)
+
+### Archiving
+- Logs older than 30 days moved to `/Done/archive_YYYY_MM/logs/`
+- Archived logs compressed (optional, for space savings)
+- Archived logs remain searchable
+
+### Size Limits
+- If log file exceeds 10 MB, rotate to new file with suffix: `YYYYMMDD_component_log_001.md`
+- Alert user if total log size exceeds 100 MB
+
+## Querying Logs
+
+### Find all errors in last 24 hours
+```bash
+grep '"level":"ERROR"' Logs/$(date +%Y%m%d)_*_log.md
+```
+
+### Find logs for specific file
+```bash
+grep '"file_id":"msg_abc123"' Logs/*_log.md
+```
+
+### Count log entries by level
+```bash
+grep -o '"level":"[^"]*"' Logs/$(date +%Y%m%d)_*_log.md | sort | uniq -c
+```
+
+## Best Practices
+
+1. **Always log**: Every significant action should generate a log entry
+2. **Include context**: metadata should have enough info to debug issues
+3. **Be concise**: messages should be clear but brief (< 100 chars ideal)
+4. **Use structured data**: Put variable data in metadata, not message
+5. **Log timing**: Include duration_ms for performance monitoring
+6. **Log errors fully**: Include error codes, stack traces in metadata
+7. **Don't log secrets**: Never log passwords, API keys, or tokens

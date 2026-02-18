@@ -1,0 +1,156 @@
+# Plan Schema
+
+## YAML Frontmatter Schema
+
+```yaml
+---
+# Required fields
+created-at: "2026-02-16T15:10:00Z"  # ISO 8601 timestamp with timezone
+updated-at: "2026-02-16T15:10:00Z"  # ISO 8601 timestamp (must be >= created-at)
+file-id: "plan_abc123"               # Unique identifier (prefix with "plan_")
+objective: "Respond to boss with Q1 report"  # 10-200 chars, what plan achieves
+status: "draft"                      # Enum: "draft" | "active" | "completed" | "abandoned"
+success-criteria:                    # List of 1-10 measurable outcomes
+  - "Email sent with report attached"
+  - "Boss confirms receipt"
+  - "Report highlights key findings"
+
+# Optional fields
+related-action: "[[Needs_Action/20260216_150000_respond-to-boss-email]]"  # Obsidian link
+tags:                                # List of tags (optional)
+  - "#planning"
+  - "#work"
+---
+```
+
+## Markdown Body
+
+The body contains the plan steps, notes, and risk assessment.
+
+```markdown
+# Plan: [Objective]
+
+## Steps
+
+- [ ] Step 1: Description of first step
+- [ ] Step 2: Description of second step
+- [ ] Step 3: Description of third step
+- [x] Step 4: Completed step (checked when done)
+
+## Notes
+
+Additional context, observations, or decisions made during planning.
+
+## Risks
+
+Potential issues and mitigation strategies:
+- **Risk 1**: Description → Mitigation: How to address
+- **Risk 2**: Description → Mitigation: How to address
+
+## Progress
+
+[Updated as steps are completed]
+- Started: [timestamp]
+- Last updated: [timestamp]
+- Completion: X/Y steps done
+```
+
+## Validation Rules
+
+1. **created-at**: Must be valid ISO 8601 with timezone
+2. **updated-at**: Must be valid ISO 8601, must be >= created-at
+3. **file-id**: Must be unique, start with "plan_", alphanumeric with underscores
+4. **objective**: Must be 10-200 characters, clear and specific
+5. **status**: Must be "draft", "active", "completed", or "abandoned"
+6. **success-criteria**: Must have 1-10 items, each measurable
+7. **related-action**: If present, must be valid Obsidian link format
+
+## Example: Active Plan
+
+**File**: `Plans/20260216_151000_plan_respond-to-boss.md`
+
+```markdown
+---
+created-at: "2026-02-16T15:10:00Z"
+updated-at: "2026-02-16T15:45:00Z"
+file-id: "plan_respond_boss_001"
+objective: "Send Q1 report to boss with professional response"
+status: "active"
+success-criteria:
+  - "Email sent with Q1_Report.xlsx attached"
+  - "Email highlights 15% revenue growth and 8% expense reduction"
+  - "Boss confirms receipt within 2 hours"
+  - "Action item moved to Done folder"
+related-action: "[[Needs_Action/20260216_150000_respond-to-boss-email]]"
+tags:
+  - "#planning"
+  - "#work"
+  - "#email"
+---
+
+# Plan: Send Q1 Report to Boss
+
+## Steps
+
+- [x] Locate Q1_Report.xlsx in /Documents folder
+- [x] Verify report is final version (checked version number: v3.2)
+- [ ] Draft email response with key highlights
+- [ ] Attach Q1_Report.xlsx to email
+- [ ] Proofread email for professionalism
+- [ ] Send email to boss@company.com
+- [ ] Wait for confirmation receipt
+- [ ] Move action item to Done
+
+## Notes
+
+**Report Highlights to Include**:
+- Revenue: $2.3M (up 15% from Q4 2025)
+- Expenses: $1.8M (down 8% from Q4 2025)
+- Net profit: $500K (up 45% from Q4 2025)
+- Key drivers: New product launch, cost optimization initiatives
+
+**Email Tone**: Professional, concise, proactive (offer to discuss findings)
+
+**Timing**: Boss requested by EOD (11:59 PM), but sending by 6 PM to allow time for review
+
+## Risks
+
+- **Risk: Report file is corrupted or wrong version**
+  - Mitigation: Verified file opens correctly, version number matches latest (v3.2)
+
+- **Risk: Email doesn't reach boss (spam filter, typo in address)**
+  - Mitigation: Double-check email address, request read receipt, follow up if no response in 2 hours
+
+- **Risk: Boss has follow-up questions I can't answer immediately**
+  - Mitigation: Prepare talking points for potential questions, have source data ready
+
+## Progress
+
+- Started: 2026-02-16 15:10:00 UTC
+- Last updated: 2026-02-16 15:45:00 UTC
+- Completion: 2/8 steps done (25%)
+- Estimated completion: 2026-02-16 18:00:00 UTC
+```
+
+## Status Transitions
+
+```
+draft → active → completed
+   ↓
+abandoned
+```
+
+**Transition Rules**:
+- **draft → active**: Plan is approved and work begins
+- **active → completed**: All steps done, success criteria met
+- **active → abandoned**: Plan is no longer relevant or superseded
+- **draft → abandoned**: Plan rejected before starting
+
+## Update Guidelines
+
+1. **Check off steps** as they're completed (change `- [ ]` to `- [x]`)
+2. **Update updated-at** timestamp whenever plan is modified
+3. **Add notes** as new information emerges
+4. **Update progress** section with completion percentage
+5. **Change status** when plan transitions to new state
+6. **Archive to /Done** when status is "completed" or "abandoned"
