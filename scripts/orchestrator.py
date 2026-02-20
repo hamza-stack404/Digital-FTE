@@ -24,7 +24,7 @@ import signal
 import subprocess
 import psutil
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from multiprocessing import Process
 import logging
 
@@ -308,10 +308,16 @@ class Orchestrator:
                             frontmatter = yaml.safe_load(parts[1])
 
                             # Check expiry
-                            expires_str = frontmatter.get('expires')
-                            if expires_str:
-                                expires = datetime.fromisoformat(expires_str.replace('Z', '+00:00'))
-                                now = datetime.now(expires.tzinfo)
+                            expires_value = frontmatter.get('expires')
+                            if expires_value:
+                                # YAML may auto-parse datetime strings, check type
+                                if isinstance(expires_value, datetime):
+                                    expires = expires_value
+                                else:
+                                    # Parse string format
+                                    expires = datetime.fromisoformat(expires_value.replace('Z', '+00:00'))
+
+                                now = datetime.now(timezone.utc)
 
                                 if now > expires:
                                     logger.info(f"Approval expired: {file_path.name}")
