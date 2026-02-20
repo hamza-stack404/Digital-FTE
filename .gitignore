@@ -12,12 +12,28 @@ build/
 # Environment variables
 .env
 .env.local
+.env.silver
+Config/.env.silver
 
 # Obsidian vault data (not versioned)
 AI_Employee_Vault/Config/.env
+AI_Employee_Vault/Config/.env.silver
+AI_Employee_Vault/Config/.gmail_credentials.json
+AI_Employee_Vault/Config/*_tokens.json
 AI_Employee_Vault/Logs/
 AI_Employee_Vault/Done/
 AI_Employee_Vault/.obsidian/
+
+# Silver Tier - Approval workflow folders (contain sensitive data)
+AI_Employee_Vault/Pending_Approval/
+AI_Employee_Vault/Approved/
+AI_Employee_Vault/Rejected/
+AI_Employee_Vault/scheduled/*.log
+
+# Session storage (outside repo, but documented here)
+# These directories are in user home, not in repo:
+# ~/whatsapp_session/
+# ~/linkedin_session/
 
 # IDE
 .vscode/
