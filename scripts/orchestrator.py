@@ -28,6 +28,10 @@ from datetime import datetime, timedelta, timezone
 from multiprocessing import Process
 import logging
 
+# Import email sender
+sys.path.insert(0, str(Path(__file__).parent))
+from email_sender import send_email_from_approval
+
 # Configuration
 VAULT_PATH = Path.home() / "AI_Employee_Vault"
 CONFIG_FILE = VAULT_PATH / "Config" / "orchestrator_config.yaml"
@@ -343,9 +347,52 @@ class Orchestrator:
 
             logger.info(f"Found {len(files)} approved action(s) ready for execution")
 
-            # TODO: Execute approved actions via MCP
-            # For now, just log
-            logger.info("TODO: Execute approved actions via MCP servers")
+            for file_path in files:
+                try:
+                    # Read file to determine action type
+                    with open(file_path, 'r') as f:
+                        content = f.read()
+
+                    # Extract YAML frontmatter
+                    if not content.startswith('---'):
+                        logger.warning(f"Invalid format: {file_path.name}")
+                        continue
+
+                    parts = content.split('---', 2)
+                    if len(parts) < 3:
+                        logger.warning(f"Invalid format: {file_path.name}")
+                        continue
+
+                    frontmatter = yaml.safe_load(parts[1])
+                    action_type = frontmatter.get('action')
+
+                    logger.info(f"Processing approved action: {action_type} ({file_path.name})")
+
+                    # Execute based on action type
+                    if action_type == 'send_email':
+                        # Send email
+                        result = send_email_from_approval(file_path)
+
+                        if result['success']:
+                            logger.info(f"✓ Email sent successfully: {file_path.name}")
+                            # Move to Done folder (reuse Bronze tier folder)
+                            done_path = VAULT_PATH / "Done"
+                            done_path.mkdir(parents=True, exist_ok=True)
+                            file_path.rename(done_path / file_path.name)
+                            logger.info(f"✓ Moved to Done: {file_path.name}")
+                        else:
+                            logger.error(f"✗ Email send failed: {result['message']}")
+                            # Keep in Approved folder for retry or manual intervention
+
+                    else:
+                        logger.warning(f"Unknown action type: {action_type}")
+                        # TODO: Add more action types (LinkedIn post, etc.)
+
+                except Exception as e:
+                    logger.error(f"Error processing approved action {file_path.name}: {e}")
+
+        except Exception as e:
+            logger.error(f"Error checking approved actions: {e}")
 
         except Exception as e:
             logger.error(f"Error checking approved actions: {e}")
