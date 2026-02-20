@@ -1,25 +1,422 @@
 #!/usr/bin/env python3
 """
 Silver Tier Orchestrator
-Manages multiple watcher processes, approval workflow, and MCP integration.
+Central coordinator for all watchers, approval workflow, and MCP integration.
 
 Version: 2.0.0
 Created: 2026-02-20
+
+This orchestrator:
+- Manages multiple watcher processes (filesystem, WhatsApp, LinkedIn)
+- Monitors watcher health and restarts on failure
+- Checks Needs_Action folder and triggers Claude processing
+- Monitors approval workflow (Pending_Approval → Approved → Execute)
+- Executes approved actions via MCP servers
+- Provides centralized logging and health monitoring
 """
 
 import os
 import sys
 import time
-import logging
+import json
+import yaml
+import signal
+import subprocess
+import psutil
 from pathlib import Path
+from datetime import datetime, timedelta
+from multiprocessing import Process
+import logging
 
-# TODO: Implement orchestrator logic in Stage 4
-# This is a placeholder file created during Stage 1 infrastructure setup
+# Configuration
+VAULT_PATH = Path.home() / "AI_Employee_Vault"
+CONFIG_FILE = VAULT_PATH / "Config" / "orchestrator_config.yaml"
+LOGS_PATH = VAULT_PATH / "Logs"
+ORCHESTRATOR_LOG = LOGS_PATH / "orchestrator.log"
+WATCHER_RESTARTS_LOG = LOGS_PATH / "watcher_restarts.log"
+
+# Folders to monitor
+NEEDS_ACTION_PATH = VAULT_PATH / "Needs_Action"
+PENDING_APPROVAL_PATH = VAULT_PATH / "Pending_Approval"
+APPROVED_PATH = VAULT_PATH / "Approved"
+REJECTED_PATH = VAULT_PATH / "Rejected"
+EXPIRED_PATH = REJECTED_PATH / "Expired"
+
+# Set up logging
+LOGS_PATH.mkdir(parents=True, exist_ok=True)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler(ORCHESTRATOR_LOG),
+        logging.StreamHandler()
+    ]
+)
+logger = logging.getLogger("orchestrator")
+
+
+class WatcherProcess:
+    """Represents a managed watcher process."""
+
+    def __init__(self, name, config):
+        self.name = name
+        self.config = config
+        self.process = None
+        self.pid = None
+        self.restart_count = 0
+        self.last_restart = None
+        self.enabled = config.get('enabled', True)
+        self.script_path = VAULT_PATH / config['script_path']
+        self.max_restarts = config.get('max_restarts', 3)
+        self.restart_delay = config.get('restart_delay', 30)
+
+    def start(self):
+        """Start the watcher process."""
+        if not self.enabled:
+            logger.info(f"Watcher {self.name} is disabled, skipping")
+            return False
+
+        if not self.script_path.exists():
+            logger.error(f"Watcher script not found: {self.script_path}")
+            return False
+
+        try:
+            logger.info(f"Starting watcher: {self.name}")
+
+            # Start watcher as subprocess
+            self.process = subprocess.Popen(
+                [sys.executable, str(self.script_path)],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True
+            )
+
+            self.pid = self.process.pid
+            logger.info(f"✓ Watcher {self.name} started (PID: {self.pid})")
+            return True
+
+        except Exception as e:
+            logger.error(f"Failed to start watcher {self.name}: {e}")
+            return False
+
+    def is_alive(self):
+        """Check if watcher process is still running."""
+        if self.process is None:
+            return False
+
+        # Check if process is still running
+        if self.process.poll() is not None:
+            return False
+
+        # Double-check with psutil
+        try:
+            proc = psutil.Process(self.pid)
+            return proc.is_running()
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            return False
+
+    def stop(self):
+        """Stop the watcher process gracefully."""
+        if self.process is None:
+            return
+
+        try:
+            logger.info(f"Stopping watcher: {self.name}")
+
+            # Try graceful shutdown first
+            self.process.terminate()
+            self.process.wait(timeout=10)
+
+            logger.info(f"✓ Watcher {self.name} stopped")
+
+        except subprocess.TimeoutExpired:
+            # Force kill if graceful shutdown fails
+            logger.warning(f"Force killing watcher: {self.name}")
+            self.process.kill()
+            self.process.wait()
+
+        except Exception as e:
+            logger.error(f"Error stopping watcher {self.name}: {e}")
+
+        finally:
+            self.process = None
+            self.pid = None
+
+    def restart(self):
+        """Restart the watcher process."""
+        logger.info(f"Restarting watcher: {self.name}")
+
+        # Stop if running
+        if self.is_alive():
+            self.stop()
+
+        # Wait before restart
+        time.sleep(self.restart_delay)
+
+        # Increment restart count
+        self.restart_count += 1
+        self.last_restart = datetime.now()
+
+        # Log restart
+        self._log_restart()
+
+        # Start again
+        return self.start()
+
+    def _log_restart(self):
+        """Log watcher restart to dedicated log file."""
+        try:
+            with open(WATCHER_RESTARTS_LOG, 'a') as f:
+                f.write(f"{datetime.now().isoformat()} - {self.name} - Restart #{self.restart_count}\n")
+        except Exception as e:
+            logger.error(f"Failed to log restart: {e}")
+
+
+class Orchestrator:
+    """Main orchestrator for Silver Tier."""
+
+    def __init__(self):
+        self.config = self._load_config()
+        self.watchers = {}
+        self.running = False
+        self.check_interval = self.config['orchestrator'].get('check_interval', 60)
+
+        logger.info("=" * 60)
+        logger.info("Silver Tier Orchestrator v2.0.0")
+        logger.info("=" * 60)
+        logger.info(f"Vault: {VAULT_PATH}")
+        logger.info(f"Config: {CONFIG_FILE}")
+
+    def _load_config(self):
+        """Load orchestrator configuration."""
+        try:
+            if not CONFIG_FILE.exists():
+                logger.error(f"Configuration file not found: {CONFIG_FILE}")
+                sys.exit(1)
+
+            with open(CONFIG_FILE, 'r') as f:
+                config = yaml.safe_load(f)
+
+            logger.info(f"✓ Configuration loaded from {CONFIG_FILE}")
+            return config
+
+        except Exception as e:
+            logger.error(f"Failed to load configuration: {e}")
+            sys.exit(1)
+
+    def _initialize_watchers(self):
+        """Initialize all watcher processes."""
+        logger.info("Initializing watchers...")
+
+        watcher_configs = self.config.get('watchers', {})
+
+        for name, config in watcher_configs.items():
+            self.watchers[name] = WatcherProcess(name, config)
+            logger.info(f"  - {name}: {'enabled' if config.get('enabled') else 'disabled'}")
+
+        logger.info(f"✓ Initialized {len(self.watchers)} watcher(s)")
+
+    def start_watchers(self):
+        """Start all enabled watchers."""
+        logger.info("Starting watchers...")
+
+        for name, watcher in self.watchers.items():
+            if watcher.enabled:
+                watcher.start()
+                time.sleep(2)  # Stagger starts
+
+        logger.info("✓ All enabled watchers started")
+
+    def stop_watchers(self):
+        """Stop all running watchers."""
+        logger.info("Stopping all watchers...")
+
+        for name, watcher in self.watchers.items():
+            if watcher.is_alive():
+                watcher.stop()
+
+        logger.info("✓ All watchers stopped")
+
+    def check_watcher_health(self):
+        """Check health of all watchers and restart if needed."""
+        for name, watcher in self.watchers.items():
+            if not watcher.enabled:
+                continue
+
+            if not watcher.is_alive():
+                logger.warning(f"⚠️  Watcher {name} is not running")
+
+                # Check if we've exceeded max restarts
+                if watcher.restart_count >= watcher.max_restarts:
+                    logger.error(f"✗ Watcher {name} exceeded max restarts ({watcher.max_restarts})")
+                    logger.error(f"  Manual intervention required. Check logs for errors.")
+                    # TODO: Create alert file in Needs_Action
+                    continue
+
+                # Restart the watcher
+                logger.info(f"Attempting to restart watcher: {name}")
+                success = watcher.restart()
+
+                if success:
+                    logger.info(f"✓ Watcher {name} restarted successfully")
+                else:
+                    logger.error(f"✗ Failed to restart watcher {name}")
+
+    def check_needs_action(self):
+        """Check Needs_Action folder for files requiring Claude processing."""
+        try:
+            # Count files in Needs_Action
+            files = list(NEEDS_ACTION_PATH.glob("*.md"))
+
+            if not files:
+                return
+
+            logger.info(f"Found {len(files)} file(s) in Needs_Action")
+
+            # TODO: Trigger Claude Code to process files
+            # For now, just log
+            logger.info("TODO: Trigger Claude Code to process Needs_Action files")
+
+        except Exception as e:
+            logger.error(f"Error checking Needs_Action: {e}")
+
+    def check_pending_approvals(self):
+        """Check for expired approval requests."""
+        try:
+            # Get all pending approval files
+            files = list(PENDING_APPROVAL_PATH.glob("*.md"))
+
+            if not files:
+                return
+
+            logger.debug(f"Checking {len(files)} pending approval(s)")
+
+            approval_config = self.config.get('approval', {})
+            default_expiry_hours = approval_config.get('default_expiry_hours', 24)
+
+            for file_path in files:
+                # Read file to check expiry
+                try:
+                    with open(file_path, 'r') as f:
+                        content = f.read()
+
+                    # Extract YAML frontmatter
+                    if content.startswith('---'):
+                        parts = content.split('---', 2)
+                        if len(parts) >= 3:
+                            frontmatter = yaml.safe_load(parts[1])
+
+                            # Check expiry
+                            expires_str = frontmatter.get('expires')
+                            if expires_str:
+                                expires = datetime.fromisoformat(expires_str.replace('Z', '+00:00'))
+                                now = datetime.now(expires.tzinfo)
+
+                                if now > expires:
+                                    logger.info(f"Approval expired: {file_path.name}")
+                                    # Move to Expired folder
+                                    EXPIRED_PATH.mkdir(parents=True, exist_ok=True)
+                                    file_path.rename(EXPIRED_PATH / file_path.name)
+                                    logger.info(f"✓ Moved to Expired: {file_path.name}")
+
+                except Exception as e:
+                    logger.error(f"Error processing approval file {file_path.name}: {e}")
+
+        except Exception as e:
+            logger.error(f"Error checking pending approvals: {e}")
+
+    def check_approved_actions(self):
+        """Check Approved folder for actions ready to execute."""
+        try:
+            # Get all approved action files
+            files = list(APPROVED_PATH.glob("*.md"))
+
+            if not files:
+                return
+
+            logger.info(f"Found {len(files)} approved action(s) ready for execution")
+
+            # TODO: Execute approved actions via MCP
+            # For now, just log
+            logger.info("TODO: Execute approved actions via MCP servers")
+
+        except Exception as e:
+            logger.error(f"Error checking approved actions: {e}")
+
+    def run(self):
+        """Main orchestrator loop."""
+        logger.info("=" * 60)
+        logger.info("Starting Silver Tier Orchestrator")
+        logger.info("=" * 60)
+        logger.info(f"Check interval: {self.check_interval} seconds")
+        logger.info("")
+
+        # Initialize watchers
+        self._initialize_watchers()
+
+        # Start watchers
+        self.start_watchers()
+
+        # Set running flag
+        self.running = True
+
+        logger.info("")
+        logger.info("✓ Orchestrator started successfully")
+        logger.info("Monitoring watchers and workflows... (Press Ctrl+C to stop)")
+        logger.info("")
+
+        try:
+            while self.running:
+                # Check watcher health
+                self.check_watcher_health()
+
+                # Check Needs_Action folder
+                self.check_needs_action()
+
+                # Check for expired approvals
+                self.check_pending_approvals()
+
+                # Check for approved actions
+                self.check_approved_actions()
+
+                # Wait for next check
+                time.sleep(self.check_interval)
+
+        except KeyboardInterrupt:
+            logger.info("")
+            logger.info("Orchestrator stopped by user")
+        except Exception as e:
+            logger.error(f"Unexpected error in orchestrator: {e}")
+        finally:
+            self.shutdown()
+
+    def shutdown(self):
+        """Graceful shutdown of orchestrator."""
+        logger.info("=" * 60)
+        logger.info("Shutting down orchestrator...")
+        logger.info("=" * 60)
+
+        self.running = False
+
+        # Stop all watchers
+        self.stop_watchers()
+
+        logger.info("✓ Orchestrator shutdown complete")
+
 
 def main():
-    """Main orchestrator entry point."""
-    print("Silver Tier Orchestrator - Placeholder")
-    print("Implementation will be completed in Stage 4")
+    """Main entry point."""
+    orchestrator = Orchestrator()
+    orchestrator.run()
+
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nOrchestrator stopped by user")
+        sys.exit(0)
+    except Exception as e:
+        logger.error(f"Fatal error: {e}")
+        sys.exit(1)
