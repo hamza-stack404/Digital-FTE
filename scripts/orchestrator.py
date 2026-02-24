@@ -28,9 +28,10 @@ from datetime import datetime, timedelta, timezone
 from multiprocessing import Process
 import logging
 
-# Import email sender
+# Import email sender and LinkedIn poster
 sys.path.insert(0, str(Path(__file__).parent))
 from email_sender import send_email_from_approval
+from linkedin_poster import post_approved_linkedin
 
 # Configuration
 VAULT_PATH = Path.home() / "AI_Employee_Vault"
@@ -49,13 +50,25 @@ EXPIRED_PATH = REJECTED_PATH / "Expired"
 # Set up logging
 LOGS_PATH.mkdir(parents=True, exist_ok=True)
 
+import sys
+import io
+
+# Configure StreamHandler with UTF-8 encoding and error handling for Windows
+# Wrap stdout to handle Unicode characters that Windows console can't display
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+
+stream_handler = logging.StreamHandler(sys.stdout)
+stream_handler.setLevel(logging.INFO)
+stream_handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
+
+# Configure FileHandler with UTF-8 encoding
+file_handler = logging.FileHandler(ORCHESTRATOR_LOG, encoding='utf-8')
+file_handler.setLevel(logging.INFO)
+file_handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
+
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.FileHandler(ORCHESTRATOR_LOG),
-        logging.StreamHandler()
-    ]
+    handlers=[file_handler, stream_handler]
 )
 logger = logging.getLogger("orchestrator")
 
@@ -97,7 +110,7 @@ class WatcherProcess:
             )
 
             self.pid = self.process.pid
-            logger.info(f"✓ Watcher {self.name} started (PID: {self.pid})")
+            logger.info(f"[OK] Watcher {self.name} started (PID: {self.pid})")
             return True
 
         except Exception as e:
@@ -132,7 +145,7 @@ class WatcherProcess:
             self.process.terminate()
             self.process.wait(timeout=10)
 
-            logger.info(f"✓ Watcher {self.name} stopped")
+            logger.info(f"[OK] Watcher {self.name} stopped")
 
         except subprocess.TimeoutExpired:
             # Force kill if graceful shutdown fails
@@ -203,7 +216,7 @@ class Orchestrator:
             with open(CONFIG_FILE, 'r') as f:
                 config = yaml.safe_load(f)
 
-            logger.info(f"✓ Configuration loaded from {CONFIG_FILE}")
+            logger.info(f"[OK] Configuration loaded from {CONFIG_FILE}")
             return config
 
         except Exception as e:
@@ -220,7 +233,7 @@ class Orchestrator:
             self.watchers[name] = WatcherProcess(name, config)
             logger.info(f"  - {name}: {'enabled' if config.get('enabled') else 'disabled'}")
 
-        logger.info(f"✓ Initialized {len(self.watchers)} watcher(s)")
+        logger.info(f"[OK] Initialized {len(self.watchers)} watcher(s)")
 
     def start_watchers(self):
         """Start all enabled watchers."""
@@ -231,7 +244,7 @@ class Orchestrator:
                 watcher.start()
                 time.sleep(2)  # Stagger starts
 
-        logger.info("✓ All enabled watchers started")
+        logger.info("[OK] All enabled watchers started")
 
     def stop_watchers(self):
         """Stop all running watchers."""
@@ -241,7 +254,7 @@ class Orchestrator:
             if watcher.is_alive():
                 watcher.stop()
 
-        logger.info("✓ All watchers stopped")
+        logger.info("[OK] All watchers stopped")
 
     def check_watcher_health(self):
         """Check health of all watchers and restart if needed."""
@@ -250,7 +263,7 @@ class Orchestrator:
                 continue
 
             if not watcher.is_alive():
-                logger.warning(f"⚠️  Watcher {name} is not running")
+                logger.warning(f"[WARNING]  Watcher {name} is not running")
 
                 # Check if we've exceeded max restarts
                 if watcher.restart_count >= watcher.max_restarts:
@@ -264,7 +277,7 @@ class Orchestrator:
                 success = watcher.restart()
 
                 if success:
-                    logger.info(f"✓ Watcher {name} restarted successfully")
+                    logger.info(f"[OK] Watcher {name} restarted successfully")
                 else:
                     logger.error(f"✗ Failed to restart watcher {name}")
 
@@ -354,7 +367,7 @@ class Orchestrator:
             with open(task_summary, 'w', encoding='utf-8') as f:
                 f.write('\n'.join(summary_lines))
 
-            logger.info(f"✓ Created task summary: {task_summary.name}")
+            logger.info(f"[OK] Created task summary: {task_summary.name}")
 
         except Exception as e:
             logger.error(f"Error creating task summary: {e}")
@@ -402,7 +415,7 @@ class Orchestrator:
                                     # Move to Expired folder
                                     EXPIRED_PATH.mkdir(parents=True, exist_ok=True)
                                     file_path.rename(EXPIRED_PATH / file_path.name)
-                                    logger.info(f"✓ Moved to Expired: {file_path.name}")
+                                    logger.info(f"[OK] Moved to Expired: {file_path.name}")
 
                 except Exception as e:
                     logger.error(f"Error processing approval file {file_path.name}: {e}")
@@ -448,19 +461,33 @@ class Orchestrator:
                         result = send_email_from_approval(file_path)
 
                         if result['success']:
-                            logger.info(f"✓ Email sent successfully: {file_path.name}")
+                            logger.info(f"[OK] Email sent successfully: {file_path.name}")
                             # Move to Done folder (reuse Bronze tier folder)
                             done_path = VAULT_PATH / "Done"
                             done_path.mkdir(parents=True, exist_ok=True)
                             file_path.rename(done_path / file_path.name)
-                            logger.info(f"✓ Moved to Done: {file_path.name}")
+                            logger.info(f"[OK] Moved to Done: {file_path.name}")
                         else:
                             logger.error(f"✗ Email send failed: {result['message']}")
                             # Keep in Approved folder for retry or manual intervention
 
+                    elif action_type == 'post_to_linkedin':
+                        # Post to LinkedIn
+                        result = post_approved_linkedin(file_path)
+
+                        if result['success']:
+                            logger.info(f"[OK] LinkedIn post successful: {file_path.name}")
+                            # Move to Done folder
+                            done_path = VAULT_PATH / "Done"
+                            done_path.mkdir(parents=True, exist_ok=True)
+                            file_path.rename(done_path / file_path.name)
+                            logger.info(f"[OK] Moved to Done: {file_path.name}")
+                        else:
+                            logger.error(f"✗ LinkedIn post failed: {result.get('error', 'Unknown error')}")
+                            # Keep in Approved folder for retry or manual intervention
+
                     else:
                         logger.warning(f"Unknown action type: {action_type}")
-                        # TODO: Add more action types (LinkedIn post, etc.)
 
                 except Exception as e:
                     logger.error(f"Error processing approved action {file_path.name}: {e}")
@@ -513,12 +540,12 @@ updated-at: "{now.isoformat()}Z"
 
 | Folder          | Count | Status |
 | --------------- | ----- | ------ |
-| 📥 Inbox        | {inbox_count} | {"⚠️ Needs attention" if inbox_count > 0 else "✅ Clear"} |
-| ⚠️ Needs Action | {needs_action_count} | {"🔴 Action required" if needs_action_count > 0 else "✅ Clear"} |
-| 🔄 In Progress  | {in_progress_count} | {"🟡 Working" if in_progress_count > 0 else "✅ Clear"} |
-| ⏳ Pending Approval | {pending_approval_count} | {"🟡 Awaiting review" if pending_approval_count > 0 else "✅ Clear"} |
-| ✅ Approved     | {approved_count} | {"🟢 Ready to execute" if approved_count > 0 else "✅ Clear"} |
-| ✅ Done         | {done_count} | Completed |
+| Inbox        | {inbox_count} | {"[WARNING] Needs attention" if inbox_count > 0 else "[OK] Clear"} |
+| Needs Action | {needs_action_count} | {"[!] Action required" if needs_action_count > 0 else "[OK] Clear"} |
+| In Progress  | {in_progress_count} | {"[~] Working" if in_progress_count > 0 else "[OK] Clear"} |
+| Pending Approval | {pending_approval_count} | {"[~] Awaiting review" if pending_approval_count > 0 else "[OK] Clear"} |
+| Approved     | {approved_count} | {"[+] Ready to execute" if approved_count > 0 else "[OK] Clear"} |
+| Done         | {done_count} | Completed |
 
 ## Quick Actions
 
@@ -538,7 +565,7 @@ updated-at: "{now.isoformat()}Z"
             with open(dashboard_path, 'w', encoding='utf-8') as f:
                 f.write(dashboard_content)
 
-            logger.debug(f"✓ Dashboard updated")
+            logger.debug(f"[OK] Dashboard updated")
             self.last_dashboard_update = now
 
         except Exception as e:
@@ -562,7 +589,7 @@ updated-at: "{now.isoformat()}Z"
         self.running = True
 
         logger.info("")
-        logger.info("✓ Orchestrator started successfully")
+        logger.info("[OK] Orchestrator started successfully")
         logger.info("Monitoring watchers and workflows... (Press Ctrl+C to stop)")
         logger.info("")
 
@@ -608,7 +635,7 @@ updated-at: "{now.isoformat()}Z"
         # Stop all watchers
         self.stop_watchers()
 
-        logger.info("✓ Orchestrator shutdown complete")
+        logger.info("[OK] Orchestrator shutdown complete")
 
 
 def main():

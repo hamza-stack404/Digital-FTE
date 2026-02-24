@@ -19,6 +19,12 @@ from email.mime.multipart import MIMEMultipart
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, Optional
+from dotenv import load_dotenv
+
+# Load environment variables from .env.silver
+env_file = Path(__file__).parent.parent / ".env.silver"
+if env_file.exists():
+    load_dotenv(env_file)
 
 # Configuration
 VAULT_PATH = Path.home() / "AI_Employee_Vault"
@@ -26,9 +32,9 @@ LOGS_PATH = VAULT_PATH / "Logs"
 AUDIT_LOG = LOGS_PATH / "email_audit.json"
 
 # Email settings (from environment variables)
-GMAIL_USER = os.getenv("GMAIL_USER", "")
-GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD", "")
-DRY_RUN = os.getenv("EMAIL_DRY_RUN", "true").lower() == "true"
+GMAIL_USER = os.getenv("SMTP_EMAIL", os.getenv("GMAIL_USER", ""))
+GMAIL_APP_PASSWORD = os.getenv("SMTP_PASSWORD", os.getenv("GMAIL_APP_PASSWORD", ""))
+DRY_RUN = os.getenv("EMAIL_DRY_RUN", "false").lower() == "true"
 
 # Rate limiting
 MAX_EMAILS_PER_HOUR = 50
