@@ -1,106 +1,201 @@
-# Digital FTE - Personal AI Employee
+# Digital FTE - Autonomous AI Employee
 
-**Version**: Bronze Tier (v1.0.0)
-**Created**: 2026-02-18
+**Version**: Gold Tier 1.0
+**Status**: Production-Grade Implementation
+**Last Updated**: 2026-03-11
+
+---
 
 ## Overview
 
-Digital FTE is a local-first, privacy-focused autonomous AI agent that monitors your digital environment and helps manage tasks.
+Digital FTE (Full-Time Employee) is a production-grade autonomous AI employee system that manages business operations across financial management, social media, scheduling, and business intelligence.
 
-## Architecture
+**Tier Progression**:
+- **Bronze Tier**: Foundation (email, WhatsApp, LinkedIn monitoring)
+- **Silver Tier**: Automation (approval workflows, content generation, scheduled tasks)
+- **Gold Tier**: Intelligence (Odoo accounting, social media expansion, business intelligence, production reliability)
 
-```
-┌─────────────┐
-│   Watcher   │ (Monitors Gmail or Files)
-└──────┬──────┘
-       │ Writes markdown files
-       ▼
-┌─────────────┐
-│   /Inbox    │
-└──────┬──────┘
-       │ Claude reads and processes
-       ▼
-┌─────────────┐
-│ Agent Skills│ (file_processor, etc.)
-└──────┬──────┘
-       │ Routes to appropriate folder
-       ▼
-┌─────────────────────────────┐
-│ /Needs_Action | /Done | ... │
-└─────────────────────────────┘
-```
+---
+
+## Gold Tier Features
+
+### 💰 Financial Management
+- **Odoo Integration**: Complete accounting system with invoicing, expenses, payments
+- **Automated Workflows**: Invoice creation, expense categorization, payment tracking
+- **Financial Reporting**: P&L, Balance Sheet, Cash Flow, Revenue Analysis
+- **Approval System**: Human-in-the-loop for financial transactions
+
+### 📱 Social Media Management
+- **Facebook Integration**: Page monitoring, post publishing, engagement tracking
+- **Instagram Integration**: Account monitoring, content optimization, metrics analysis
+- **Content Strategy**: Automated posting, response drafting, crisis detection
+- **Analytics**: Engagement metrics, top content analysis, performance insights
+
+### 📅 Time Management
+- **Google Calendar**: Availability checking, meeting scheduling, time utilization
+- **Working Hours Detection**: Pattern analysis from calendar history
+- **Meeting Optimization**: Smart time suggestions, conflict detection
+- **Vacation Tracking**: Automatic vacation period detection
+
+### 📊 Business Intelligence
+- **Weekly CEO Briefings**: Automated executive summaries with insights
+- **Multi-Source Analysis**: Financial, social, calendar, operational data
+- **Actionable Recommendations**: Data-driven suggestions for improvement
+- **KPI Tracking**: Comprehensive metrics across all business areas
+
+### 🔧 Production Reliability
+- **Health Monitoring**: Automatic watcher health checks and restarts
+- **Error Recovery**: Circuit breakers, exponential backoff, graceful degradation
+- **Audit Logging**: Complete audit trail for all actions
+- **Backup & Recovery**: Automated daily backups with tested restoration
+
+---
 
 ## Quick Start
 
-### 1. Environment Setup
+### Prerequisites
+- Python 3.10+
+- Docker & Docker Compose (for Odoo)
+- Git
+- 20GB+ free disk space
+- Silver Tier fully functional
 
-```bash
-# Clone or navigate to project directory
-cd "Digital FTE"
+### Installation
 
-# Activate virtual environment
-.venv\Scripts\activate
+1. **Clone and Setup**
+   ```bash
+   cd ~/AI_Employee_Vault
+   git checkout 001-gold-tier-spec
+   ```
 
-# Set up environment variables (optional, with defaults)
-export VAULT_PATH="$HOME/AI_Employee_Vault"  # Default: ~/AI_Employee_Vault
-export WATCH_DIRECTORY="$HOME/DigitalFTE_Monitor"  # Default: ~/DigitalFTE_Monitor
+2. **Install Dependencies**
+   ```bash
+   # Odoo MCP
+   cd mcp_servers/odoo_mcp
+   pip install -r requirements.txt
+
+   # Social Media MCP
+   cd ../social_mcp
+   pip install -r requirements.txt
+
+   # Browser MCP
+   cd ../browser_mcp
+   pip install -r requirements.txt
+   playwright install chromium
+
+   # Business Intelligence
+   cd ../../business_intelligence
+   pip install -r requirements.txt
+   ```
+
+3. **Configure Credentials**
+   ```bash
+   cd ~/AI_Employee_Vault
+   cp config/.env.gold.template .env.gold
+   chmod 600 .env.gold
+   nano .env.gold  # Fill in your credentials
+   ```
+
+4. **Install Odoo**
+   ```bash
+   # Follow detailed instructions in docs/GOLD_SETUP_GUIDE.md
+   cd ~/odoo_project
+   docker-compose up -d
+   ```
+
+5. **Start System**
+   ```bash
+   cd ~/AI_Employee_Vault
+   python orchestrator_gold.py
+   ```
+
+**For detailed setup instructions, see `docs/GOLD_SETUP_GUIDE.md`**
+
+---
+
+## Usage Examples
+
+### Financial Management
+
+**Create Invoice**:
+```
+Create an invoice for Acme Corp for $2,500 for consulting services, due in 30 days.
 ```
 
-### 2. Start Filesystem Watcher
-
-```bash
-# Make sure the monitored directory exists
-mkdir -p "$HOME/DigitalFTE_Monitor"
-
-# Start the filesystem watcher
-python scripts/watchers/filesystem_watcher.py
+**Record Expense**:
+```
+Record an expense of $99 for Adobe Creative Cloud subscription on 2026-03-11.
 ```
 
-### 3. Process Inbox with Claude
-
-```bash
-# Set working directory to vault
-cd ~/AI_Employee_Vault
-
-# Invoke Claude to process files
-claude "Process all files in Inbox/ using Skills/ definitions. Move files to appropriate folders and update Dashboard.md"
+**Check Revenue**:
+```
+What was our revenue for March 2026?
 ```
 
-### 4. Review Actions
+### Social Media
 
-Open Obsidian and check:
-- [[Dashboard]] for system status
-- [[Needs_Action/]] for items requiring attention
-- [[Logs/]] for audit trail
-
-## Configuration
-
-Create a `.env` file in the project root to set environment variables:
-
-```env
-# Vault Path
-VAULT_PATH=/home/user/AI_Employee_Vault
-
-# Filesystem Watcher
-WATCH_DIRECTORY=/home/user/DigitalFTE_Monitor
-WATCH_INTERVAL=30
+**Create Post**:
+```
+Create a post announcing our new service launch with the image at /path/to/image.jpg for both Facebook and Instagram.
 ```
 
-## Troubleshooting
+**Check Engagement**:
+```
+What's the engagement on our latest Instagram post?
+```
 
-### Watcher not detecting events
-- Check watcher is running: Look for console output
-- Check monitored directory permissions
-- Verify file extensions match allowed types (.txt, .pdf, .docx, .xlsx, .csv)
+### Calendar Management
 
-### Files not appearing in Inbox
-- Check that the vault directory exists
-- Verify the watcher has write permissions to the Inbox folder
-- Look for error messages in the console output
+**Check Availability**:
+```
+What's my availability next week?
+```
+
+**Suggest Meeting Times**:
+```
+Suggest 5 times for a 60-minute meeting this week.
+```
+
+---
+
+## Documentation
+
+- **Setup Guide**: `docs/GOLD_SETUP_GUIDE.md` - Complete installation instructions
+- **Troubleshooting**: `docs/GOLD_TROUBLESHOOTING.md` - Common issues and solutions
+- **Skills Documentation**: `Skills/` folder - Detailed feature guides
+- **Implementation Summary**: `GOLD_IMPLEMENTATION_SUMMARY.md` - Complete overview
+
+---
+
+## Monitoring & Maintenance
+
+### Daily
+- Check orchestrator status: `python orchestrator_gold.py --status`
+- Review logs for errors: `tail -100 ~/AI_Employee_Vault/Logs/*.log`
+- Verify backups completed: `ls -lht ~/odoo_backups/ | head -5`
+
+### Weekly
+- Review CEO briefing for insights
+- Check system health metrics
+- Verify all watchers running
+
+### Monthly
+- Test backup restoration
+- Review and rotate logs
+- Update dependencies
+- Security audit
+
+---
 
 ## Support
 
-For issues, check:
-1. Console output from the watcher for error messages
-2. [[Dashboard]] in Obsidian for system status
-3. Project documentation in specs/001-bronze-tier-spec/
+### Getting Help
+1. Check documentation first
+2. Review logs for error messages
+3. Search troubleshooting guide
+4. Check GitHub issues
+5. Create new issue with full context
+
+---
+
+**Ready to deploy your autonomous AI employee? Start with `docs/GOLD_SETUP_GUIDE.md`**

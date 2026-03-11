@@ -1,0 +1,124 @@
+{
+  "categories": [
+    {
+      "name": "Software & Subscriptions",
+      "keywords": ["software", "subscription", "saas", "license", "cloud", "hosting", "domain"],
+      "account_code": "6100",
+      "auto_approve_threshold": 100.00,
+      "examples": [
+        "GitHub subscription",
+        "AWS hosting",
+        "Domain renewal",
+        "Adobe Creative Cloud"
+      ]
+    },
+    {
+      "name": "Office Supplies",
+      "keywords": ["office", "supplies", "stationery", "paper", "printer", "ink"],
+      "account_code": "6200",
+      "auto_approve_threshold": 50.00,
+      "examples": [
+        "Printer paper",
+        "Pens and notebooks",
+        "Desk organizers"
+      ]
+    },
+    {
+      "name": "Professional Services",
+      "keywords": ["consulting", "legal", "accounting", "professional", "contractor", "freelancer"],
+      "account_code": "6300",
+      "auto_approve_threshold": 500.00,
+      "examples": [
+        "Legal consultation",
+        "Accounting services",
+        "Freelance designer"
+      ]
+    },
+    {
+      "name": "Marketing & Advertising",
+      "keywords": ["marketing", "advertising", "ads", "promotion", "social media", "campaign"],
+      "account_code": "6400",
+      "auto_approve_threshold": 200.00,
+      "examples": [
+        "Facebook ads",
+        "Google AdWords",
+        "Promotional materials"
+      ]
+    },
+    {
+      "name": "Travel & Entertainment",
+      "keywords": ["travel", "hotel", "flight", "transportation", "meal", "entertainment", "conference"],
+      "account_code": "6500",
+      "auto_approve_threshold": 300.00,
+      "examples": [
+        "Client dinner",
+        "Conference registration",
+        "Business travel"
+      ]
+    },
+    {
+      "name": "Utilities",
+      "keywords": ["electricity", "internet", "phone", "utilities", "water", "gas"],
+      "account_code": "6600",
+      "auto_approve_threshold": 200.00,
+      "examples": [
+        "Internet service",
+        "Phone bill",
+        "Electricity"
+      ]
+    },
+    {
+      "name": "Equipment & Hardware",
+      "keywords": ["equipment", "hardware", "computer", "laptop", "monitor", "keyboard", "mouse"],
+      "account_code": "6700",
+      "auto_approve_threshold": 1000.00,
+      "examples": [
+        "New laptop",
+        "External monitor",
+        "Keyboard and mouse"
+      ]
+    },
+    {
+      "name": "Insurance",
+      "keywords": ["insurance", "liability", "coverage", "premium"],
+      "account_code": "6800",
+      "auto_approve_threshold": 500.00,
+      "examples": [
+        "Business liability insurance",
+        "Professional indemnity"
+      ]
+    },
+    {
+      "name": "Bank Fees",
+      "keywords": ["bank", "fee", "charge", "transaction", "wire", "transfer"],
+      "account_code": "6900",
+      "auto_approve_threshold": 50.00,
+      "examples": [
+        "Wire transfer fee",
+        "Monthly account fee"
+      ]
+    },
+    {
+      "name": "Miscellaneous",
+      "keywords": ["other", "miscellaneous", "misc"],
+      "account_code": "6999",
+      "auto_approve_threshold": 50.00,
+      "examples": [
+        "Uncategorized expenses"
+      ]
+    }
+  ],
+  "rules": {
+    "learning_enabled": true,
+    "confidence_threshold": 0.7,
+    "require_approval_above": 50.00,
+    "auto_categorize_below": 50.00
+  },
+  "notes": [
+    "Categories are matched using keyword search in expense description",
+    "If multiple categories match, the one with highest keyword count wins",
+    "Expenses above auto_approve_threshold always require human approval",
+    "System learns from corrections: when you recategorize an expense, it remembers",
+    "Account codes should match your Odoo Chart of Accounts"
+  ]
+}
