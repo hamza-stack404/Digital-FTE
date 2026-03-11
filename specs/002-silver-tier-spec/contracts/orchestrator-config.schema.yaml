@@ -1,0 +1,144 @@
+# Orchestrator Configuration Schema
+
+## YAML Configuration Format
+
+```yaml
+# Config/orchestrator_config.yaml
+
+orchestrator:
+  version: "2.0.0"  # Silver Tier version
+  vault_path: "~/AI_Employee_Vault"  # Absolute path to Obsidian vault
+  check_interval: 60  # Seconds between health checks
+  max_concurrent_claude: 1  # Max parallel Claude Code processes
+  claude_timeout: 300  # Seconds before Claude process timeout
+
+watchers:
+  gmail:
+    enabled: true
+    script_path: "watchers/gmail_watcher.py"
+    check_interval: 60  # Seconds between checks
+    max_restarts: 3  # Stop after 3 consecutive crashes
+    restart_delay: 30  # Initial restart delay (seconds)
+    session_path: null  # Gmail doesn't need session storage
+
+  whatsapp:
+    enabled: true
+    script_path: "watchers/whatsapp_watcher.py"
+    check_interval: 30  # Seconds between checks
+    max_restarts: 3
+    restart_delay: 30
+    session_path: "~/whatsapp_session"  # Browser session storage
+    keywords:  # Filter messages by keywords
+      - "urgent"
+      - "asap"
+      - "invoice"
+      - "payment"
+      - "help"
+      - "quote"
+
+  linkedin:
+    enabled: true
+    script_path: "watchers/linkedin_watcher.py"
+    check_interval: 600  # 10 minutes (rate limiting)
+    max_restarts: 3
+    restart_delay: 30
+    session_path: "~/linkedin_session"  # Browser session storage
+    monitor:  # What to monitor
+      - "direct_messages"
+      - "mentions"
+      - "connection_requests"
+
+approval:
+  default_expiry_hours: 24  # Default approval expiry time
+  check_interval: 30  # Seconds between approval folder checks
+  auto_approve:  # Actions that don't require approval
+    - "file_move"
+    - "dashboard_update"
+    - "log_entry"
+    - "read_operation"
+  require_approval:  # Actions that always require approval
+    - "email_to_new_recipient"
+    - "social_media_post"
+    - "payment"
+    - "bulk_operation"
+    - "api_call_with_side_effects"
+  quick_approve:  # Actions with reduced expiry (4 hours)
+    - "email_reply_to_known"  # Reply to existing thread, known contact, <100 words
+
+mcp:
+  gmail:
+    enabled: true
+    server_command: "npx"
+    server_args: ["-y", "@modelcontextprotocol/server-gmail"]
+    credentials_path: "~/.config/claude-code/gmail_credentials.json"
+    token_path: "~/.config/claude-code/gmail_token.json"
+    rate_limit: 50  # Max emails per hour
+    dry_run: false  # Set true for testing
+
+  linkedin:
+    enabled: false  # Not implemented in Silver Tier
+    server_command: null
+    server_args: []
+
+logging:
+  orchestrator_log: "Logs/orchestrator.log"
+  watcher_restarts_log: "Logs/watcher_restarts.log"
+  mcp_actions_log: "Logs/mcp_actions.json"
+  approval_decisions_log: "Logs/approval_decisions.log"
+  log_level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+  log_rotation: true
+  max_log_size_mb: 100
+  max_log_files: 10
+
+monitoring:
+  dashboard_update_interval: 60  # Seconds between dashboard updates
+  health_check_interval: 60  # Seconds between watcher health checks
+  resource_check_interval: 600  # Seconds between resource usage checks
+  max_memory_mb: 500  # Alert if watcher exceeds this
+  max_cpu_percent: 50  # Alert if watcher exceeds this for 5 minutes
+  alert_on_consecutive_failures: 3  # Alert after N consecutive watcher crashes
+```
+
+## Validation Rules
+
+1. **Paths**: All paths must be absolute or use `~` for home directory
+2. **Intervals**: All intervals must be positive integers (seconds)
+3. **Watchers**: At least one watcher must be enabled
+4. **MCP**: At least one MCP server must be enabled
+5. **Rate Limits**: Must be positive integers
+6. **Restart Delays**: Must be 10-300 seconds
+
+## Example Usage
+
+```python
+import yaml
+from pathlib import Path
+
+def load_orchestrator_config():
+    config_path = Path("~/AI_Employee_Vault/Config/orchestrator_config.yaml").expanduser()
+    with open(config_path, 'r') as f:
+        config = yaml.safe_load(f)
+
+    # Validate required fields
+    assert 'orchestrator' in config
+    assert 'watchers' in config
+    assert 'approval' in config
+    assert 'mcp' in config
+
+    # Expand paths
+    config['orchestrator']['vault_path'] = Path(config['orchestrator']['vault_path']).expanduser()
+
+    return config
+```
+
+## Default Values
+
+If a field is missing, use these defaults:
+- `check_interval`: 60 seconds
+- `max_restarts`: 3
+- `restart_delay`: 30 seconds
+- `default_expiry_hours`: 24
+- `rate_limit`: 50 per hour
+- `log_level`: INFO
+- `max_memory_mb`: 500
+- `max_cpu_percent`: 50

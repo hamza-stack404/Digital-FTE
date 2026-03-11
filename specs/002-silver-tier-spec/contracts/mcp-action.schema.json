@@ -1,0 +1,163 @@
+# MCP Action Log Schema
+
+## JSON Log Entry Format
+
+```json
+{
+  "action_id": "string",           // Required. Format: MCP_YYYYMMDD_HHMMSS_TYPE
+  "type": "string",                // Required. One of: send_email, draft_email, post_linkedin, search_emails
+  "approval_id": "string",         // Required. Links to approval request
+  "mcp_server": "string",          // Required. One of: gmail, linkedin
+  "parameters": {                  // Required. Action-specific parameters
+    // For send_email:
+    "to": "string",                // Email recipient
+    "subject": "string",           // Email subject
+    "body": "string",              // Email body (plain text or HTML)
+    "cc": ["string"],              // Optional. CC recipients
+    "bcc": ["string"],             // Optional. BCC recipients
+    "attachments": ["string"]      // Optional. Attachment paths
+  },
+  "execution_timestamp": "string", // Required. ISO 8601 format
+  "result": "string",              // Required. One of: success, failure, timeout
+  "response": {                    // Optional. MCP server response
+    "message_id": "string",        // Gmail message ID
+    "thread_id": "string",         // Gmail thread ID
+    "status": "string"             // Status message
+  },
+  "error_message": "string",       // Optional. Error details if failed
+  "retry_count": 0,                // Required. Number of retry attempts (0-3)
+  "duration_ms": 0,                // Required. Execution time in milliseconds
+  "rate_limit_remaining": 0        // Optional. Remaining quota
+}
+```
+
+## Example: Successful Email Send
+
+```json
+{
+  "action_id": "MCP_20260219_103100_EMAIL",
+  "type": "send_email",
+  "approval_id": "APPR_20260219_103000_EMAIL",
+  "mcp_server": "gmail",
+  "parameters": {
+    "to": "john@example.com",
+    "subject": "Re: Invoice Request - February 2026",
+    "body": "Hi John,\n\nAttached is the invoice you requested for last month's services.\n\nInvoice Details:\n- Invoice #: INV-2026-02-001\n- Period: February 1-28, 2026\n- Total: $1,250.00\n- Due Date: March 15, 2026\n\nPlease let me know if you have any questions.\n\nBest regards",
+    "cc": [],
+    "bcc": [],
+    "attachments": ["~/Documents/Invoices/INV-2026-02-001.pdf"]
+  },
+  "execution_timestamp": "2026-02-19T10:31:00Z",
+  "result": "success",
+  "response": {
+    "message_id": "18d5e2f3a4b6c7d8",
+    "thread_id": "18d5e2f3a4b6c7d8",
+    "status": "sent"
+  },
+  "error_message": null,
+  "retry_count": 0,
+  "duration_ms": 1247,
+  "rate_limit_remaining": 49
+}
+```
+
+## Example: Failed Email Send (Retry)
+
+```json
+{
+  "action_id": "MCP_20260219_143000_EMAIL",
+  "type": "send_email",
+  "approval_id": "APPR_20260219_142900_EMAIL",
+  "mcp_server": "gmail",
+  "parameters": {
+    "to": "invalid-email@",
+    "subject": "Test Email",
+    "body": "This is a test.",
+    "cc": [],
+    "bcc": [],
+    "attachments": []
+  },
+  "execution_timestamp": "2026-02-19T14:30:00Z",
+  "result": "failure",
+  "response": null,
+  "error_message": "Invalid recipient email address: invalid-email@",
+  "retry_count": 0,
+  "duration_ms": 234,
+  "rate_limit_remaining": 48
+}
+```
+
+## Log File Format
+
+The `Logs/mcp_actions.json` file is a JSON array with one entry per line (JSONL format):
+
+```json
+{"action_id": "MCP_20260219_103100_EMAIL", "type": "send_email", ...}
+{"action_id": "MCP_20260219_143000_EMAIL", "type": "send_email", ...}
+{"action_id": "MCP_20260219_150000_EMAIL", "type": "send_email", ...}
+```
+
+## Validation Rules
+
+1. **Action ID**: Must be unique, format `MCP_YYYYMMDD_HHMMSS_TYPE`
+2. **Approval ID**: Must reference existing approval file
+3. **Result**: Must be one of: success, failure, timeout
+4. **Retry Count**: Max 3 retries, then permanent failure
+5. **Duration**: Timeout at 30000ms (30 seconds)
+6. **Rate Limit**: Track remaining quota, alert at 5 remaining
+
+## Reading the Log
+
+```python
+import json
+from pathlib import Path
+
+def read_mcp_actions(log_path="Logs/mcp_actions.json"):
+    actions = []
+    with open(log_path, 'r') as f:
+        for line in f:
+            actions.append(json.loads(line))
+    return actions
+
+def get_action_by_approval_id(approval_id):
+    actions = read_mcp_actions()
+    return [a for a in actions if a['approval_id'] == approval_id]
+```
+
+## Appending to Log
+
+```python
+import json
+from datetime import datetime
+
+def log_mcp_action(action_data):
+    log_path = Path("~/AI_Employee_Vault/Logs/mcp_actions.json").expanduser()
+
+    # Ensure action has required fields
+    assert 'action_id' in action_data
+    assert 'type' in action_data
+    assert 'approval_id' in action_data
+
+    # Append to log file (one JSON object per line)
+    with open(log_path, 'a') as f:
+        f.write(json.dumps(action_data) + '\n')
+```
+
+## Audit Queries
+
+Common queries for audit trail:
+
+```python
+# All actions for a specific approval
+actions = get_action_by_approval_id("APPR_20260219_103000_EMAIL")
+
+# All failed actions today
+today = datetime.now().date()
+failed_today = [a for a in read_mcp_actions()
+                if a['result'] == 'failure'
+                and datetime.fromisoformat(a['execution_timestamp']).date() == today]
+
+# Rate limit usage
+recent_actions = read_mcp_actions()[-100:]  # Last 100 actions
+email_count = sum(1 for a in recent_actions if a['type'] == 'send_email')
+```
