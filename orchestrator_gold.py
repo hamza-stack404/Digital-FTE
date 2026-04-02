@@ -114,18 +114,25 @@ class GoldTierOrchestrator:
 
             # Start watcher process
             logger.info(f"Starting {watcher_name} watcher...")
-            process = subprocess.Popen(
-                [sys.executable, str(script_path), str(self.vault_path)],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True
-            )
+
+            # Create log files for watcher output
+            logs_dir = self.project_root / 'Logs'
+            logs_dir.mkdir(exist_ok=True)
+
+            log_file = logs_dir / f'{watcher_name}_watcher.log'
+            with open(log_file, 'a', encoding='utf-8') as log_f:
+                process = subprocess.Popen(
+                    [sys.executable, str(script_path), str(self.vault_path)],
+                    stdout=log_f,
+                    stderr=subprocess.STDOUT,
+                    text=True
+                )
 
             watcher['process'] = process
             watcher['last_restart'] = datetime.now()
             watcher['restart_count'] += 1
 
-            logger.info(f"✓ {watcher_name} watcher started (PID: {process.pid})")
+            logger.info(f"[OK] {watcher_name} watcher started (PID: {process.pid})")
             return True
 
         except Exception as e:
@@ -152,7 +159,7 @@ class GoldTierOrchestrator:
             watcher['process'].wait(timeout=10)
             watcher['process'] = None
 
-            logger.info(f"✓ {watcher_name} watcher stopped")
+            logger.info(f"[OK] {watcher_name} watcher stopped")
             return True
 
         except Exception as e:
@@ -204,11 +211,27 @@ class GoldTierOrchestrator:
         """Start all Gold Tier watchers."""
         logger.info("Starting all Gold Tier watchers...")
 
+        # Check for social media credentials
+        env_file = Path(__file__).parent / '.env.gold'
+        skip_social = False
+
+        if env_file.exists():
+            with open(env_file, 'r') as f:
+                env_content = f.read()
+                if 'YOUR_FACEBOOK_PAGE_ACCESS_TOKEN_HERE' in env_content or 'YOUR_INSTAGRAM_BUSINESS_ACCOUNT_ID_HERE' in env_content:
+                    skip_social = True
+                    logger.warning("Social media credentials not configured - skipping Facebook and Instagram watchers")
+
         for watcher_name in self.watchers.keys():
+            # Skip social media watchers if credentials missing
+            if skip_social and watcher_name in ['facebook', 'instagram']:
+                logger.info(f"Skipping {watcher_name} watcher (credentials not configured)")
+                continue
+
             self.start_watcher(watcher_name)
             time.sleep(1)  # Stagger starts
 
-        logger.info("All Gold Tier watchers started")
+        logger.info("All available watchers started")
 
     def stop_all_watchers(self):
         """Stop all Gold Tier watchers."""
@@ -221,7 +244,21 @@ class GoldTierOrchestrator:
 
     def check_all_watchers(self):
         """Check health of all watchers and restart if needed."""
+        # Check for social media credentials
+        env_file = Path(__file__).parent / '.env.gold'
+        skip_social = False
+
+        if env_file.exists():
+            with open(env_file, 'r') as f:
+                env_content = f.read()
+                if 'YOUR_FACEBOOK_PAGE_ACCESS_TOKEN_HERE' in env_content or 'YOUR_INSTAGRAM_BUSINESS_ACCOUNT_ID_HERE' in env_content:
+                    skip_social = True
+
         for watcher_name in self.watchers.keys():
+            # Skip social media watchers if credentials missing
+            if skip_social and watcher_name in ['facebook', 'instagram']:
+                continue
+
             if not self.check_watcher_health(watcher_name):
                 logger.warning(f"{watcher_name} watcher is unhealthy, restarting...")
                 self.restart_watcher(watcher_name)
@@ -250,7 +287,7 @@ class GoldTierOrchestrator:
             )
 
             if result.returncode == 0:
-                logger.info("✓ Business Intelligence audit completed successfully")
+                logger.info("[OK] Business Intelligence audit completed successfully")
                 self.bi_last_run = datetime.now()
                 return True
             else:
@@ -381,7 +418,7 @@ def main():
         print(f"\nTimestamp: {status['timestamp']}")
         print("\nWatchers:")
         for name, info in status['watchers'].items():
-            status_icon = "🟢" if info['running'] else "🔴"
+            status_icon = "[OK]" if info['running'] else "[--]"
             print(f"  {status_icon} {name}: {'Running' if info['running'] else 'Stopped'} (PID: {info['pid']}, Restarts: {info['restart_count']})")
         print("\nBusiness Intelligence:")
         print(f"  Last Run: {status['business_intelligence']['last_run']}")

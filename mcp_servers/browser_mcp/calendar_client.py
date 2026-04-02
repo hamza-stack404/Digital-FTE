@@ -39,8 +39,10 @@ class CalendarClient:
 
     def __init__(self):
         """Initialize calendar client with OAuth2 credentials."""
-        self.credentials_path = os.path.expanduser('~/AI_Employee_Vault/.google_credentials.json')
-        self.token_path = os.path.expanduser('~/AI_Employee_Vault/.google_token.pickle')
+        # Use project root directory (2 levels up from this file)
+        project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.credentials_path = os.path.join(project_root, 'google_credentials.json')
+        self.token_path = os.path.join(project_root, '.google_token.pickle')
         self.creds = None
         self.service = None
 

@@ -1,0 +1,35 @@
+{
+  "categories": [
+    "Office Supplies",
+    "Technology",
+    "Software & Subscriptions",
+    "Meals & Entertainment",
+    "Travel",
+    "Professional Services",
+    "Marketing & Advertising",
+    "Utilities",
+    "Rent",
+    "Insurance",
+    "Bank Fees",
+    "Miscellaneous"
+  ],
+  "vendor_patterns": {
+    "amazon": "Office Supplies",
+    "aws": "Technology",
+    "azure": "Technology",
+    "google": "Technology",
+    "microsoft": "Software & Subscriptions",
+    "adobe": "Software & Subscriptions",
+    "starbucks": "Meals & Entertainment",
+    "uber": "Travel",
+    "airbnb": "Travel",
+    "fiverr": "Professional Services",
+    "upwork": "Professional Services",
+    "facebook": "Marketing & Advertising",
+    "meta": "Marketing & Advertising"
+  },
+  "amount_thresholds": {
+    "auto_approve_limit": 50.00,
+    "requires_receipt": 25.00
+  }
+}

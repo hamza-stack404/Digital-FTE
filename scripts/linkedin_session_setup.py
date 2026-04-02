@@ -3,15 +3,15 @@
 LinkedIn Session Setup
 Creates a persistent browser session for LinkedIn automation.
 
-Version: 1.0.0
-Created: 2026-02-22
+Version: 2.0.0 (Fixed)
+Updated: 2026-03-28
 
 This script:
-- Launches a visible browser window
+- Launches a visible browser window with persistent context
 - Navigates to LinkedIn login page
 - Waits for user to login manually (including 2FA)
 - Saves the authenticated session for reuse
-- Session stored in ~/linkedin_session/
+- Session stored in ./sessions/linkedin/
 """
 
 import os
@@ -21,8 +21,17 @@ from playwright.sync_api import sync_playwright
 import time
 
 # Configuration
-SESSION_DIR = Path.home() / "linkedin_session"
-SESSION_FILE = SESSION_DIR / "session.json"
+SESSION_DIR = Path("./sessions/linkedin")
+
+# Browser arguments for stability
+BROWSER_ARGS = [
+    '--disable-blink-features=AutomationControlled',
+    '--disable-dev-shm-usage',
+    '--no-sandbox',
+    '--disable-setuid-sandbox',
+    '--disable-gpu',
+    '--window-size=1280,900',
+]
 
 def setup_linkedin_session():
     """Set up LinkedIn session with manual login."""
@@ -46,28 +55,26 @@ def setup_linkedin_session():
     input("Press Enter to continue...")
     print()
 
-    # Create session directory
-    SESSION_DIR.mkdir(parents=True, exist_ok=True)
-
     print("Starting browser...")
 
     with sync_playwright() as p:
-        # Launch browser in headed mode (visible)
-        browser = p.chromium.launch(
+        # Launch persistent context (saves full browser profile)
+        context = p.chromium.launch_persistent_context(
+            str(SESSION_DIR),
             headless=False,
-            args=['--start-maximized']
+            args=BROWSER_ARGS,
+            viewport={'width': 1280, 'height': 900},
+            user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            chromium_sandbox=False,
         )
 
-        # Create context with session persistence
-        context = browser.new_context(
-            viewport={'width': 1920, 'height': 1080},
-            user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-        )
+        # Set global timeout
+        context.set_default_timeout(60000)
 
-        page = context.new_page()
+        page = context.pages[0] if context.pages else context.new_page()
 
         print("Navigating to LinkedIn login page...")
-        page.goto('https://www.linkedin.com/login')
+        page.goto('https://www.linkedin.com/login', wait_until='networkidle', timeout=60000)
 
         print()
         print("=" * 70)
@@ -104,7 +111,7 @@ def setup_linkedin_session():
                 response = input("Continue anyway? (y/n): ")
                 if response.lower() != 'y':
                     print("Setup cancelled.")
-                    browser.close()
+                    context.close()
                     return False
 
         except Exception as e:
@@ -112,19 +119,15 @@ def setup_linkedin_session():
             response = input("Continue anyway? (y/n): ")
             if response.lower() != 'y':
                 print("Setup cancelled.")
-                browser.close()
+                context.close()
                 return False
 
         print()
-        print("Saving session...")
-
-        # Save session state
-        context.storage_state(path=str(SESSION_FILE))
-
-        print(f"[SUCCESS] Session saved to: {SESSION_FILE}")
+        print("Session automatically saved to persistent context...")
+        print(f"[SUCCESS] Session saved to: {SESSION_DIR}")
         print()
         print("Closing browser...")
-        browser.close()
+        context.close()
 
         print()
         print("=" * 70)
@@ -135,7 +138,7 @@ def setup_linkedin_session():
         print("- Automated LinkedIn posting")
         print("- LinkedIn message monitoring")
         print()
-        print("Session location:", SESSION_FILE)
+        print("Session location:", SESSION_DIR)
         print()
         print("Next steps:")
         print("1. Test LinkedIn posting with a draft post")

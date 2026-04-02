@@ -9,26 +9,89 @@ venv/
 dist/
 build/
 
-# Environment variables
+# Environment variables (CRITICAL - NEVER SYNC)
+.env*
+*.env
 .env
 .env.local
 .env.silver
-Config/.env.silver
+.env.gold
+.env.cloud
+.env.production
+.env.development
+Config/.env*
+Config/*.env
+
+# Credentials (CRITICAL - NEVER SYNC)
+**/credentials.json
+**/token.json
+**/client_secret*.json
+google_credentials.json
+.google_token.pickle
+*_credentials.json
+*_token.json
+
+# Session directories (CRITICAL - NEVER SYNC)
+**/session/
+**/whatsapp_session/
+**/linkedin_session/
+**/facebook_session/
+**/instagram_session/
+**/twitter_session/
+whatsapp_session/
+linkedin_session/
+facebook_session/
+
+# Private keys and certificates (CRITICAL - NEVER SYNC)
+*.pem
+*.key
+*.private
+id_rsa*
+*.ppk
+*.crt
+*.csr
+Config/ssh/*.pem
+Config/ssh/id_*
+Config/secrets/
+
+# Vault secrets directory
+Vault/secrets/
+secrets/
 
 # Obsidian vault data (not versioned)
-AI_Employee_Vault/Config/.env
-AI_Employee_Vault/Config/.env.silver
+AI_Employee_Vault/Config/.env*
 AI_Employee_Vault/Config/.gmail_credentials.json
 AI_Employee_Vault/Config/*_tokens.json
 AI_Employee_Vault/Logs/
 AI_Employee_Vault/Done/
 AI_Employee_Vault/.obsidian/
 
-# Silver Tier - Approval workflow folders (contain sensitive data)
+# Silver/Gold Tier - Approval workflow folders (contain sensitive data)
 AI_Employee_Vault/Pending_Approval/
 AI_Employee_Vault/Approved/
 AI_Employee_Vault/Rejected/
 AI_Employee_Vault/scheduled/*.log
+
+# Platinum Tier - Additional vault folders
+Vault/Logs/
+Vault/Done/
+Vault/Failed/
+Vault/Cloud_Logs/
+Vault/Sync_Status/
+
+# Sensitive logs
+**/sensitive_*.log
+**/banking_*.log
+**/payment_*.log
+**/whatsapp_*.log
+
+# Backups (large files, stored separately)
+*.backup
+*.bak
+*.sql
+*.sql.gz
+vault_*_backup.tar.gz
+odoo_*_backup.sql.gz
 
 # Session storage (outside repo, but documented here)
 # These directories are in user home, not in repo:

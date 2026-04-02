@@ -382,7 +382,7 @@ class DataCollector:
 
             # Cache the dataset
             cache_file = self.data_cache_path / f"dataset_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.json"
-            with open(cache_file, 'w') as f:
+            with open(cache_file, 'w', encoding='utf-8') as f:
                 json.dump(dataset, f, indent=2)
 
             logger.info(f"Data collection complete, cached to {cache_file.name}")

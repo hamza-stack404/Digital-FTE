@@ -1,0 +1,185 @@
+{
+  "collection_timestamp": "2026-03-28T17:50:50.132267",
+  "period_days": 7,
+  "financial": {
+    "period": {
+      "start": "2026-03-21",
+      "end": "2026-03-28",
+      "days": 7
+    },
+    "revenue": {
+      "total": 0.0,
+      "invoices_created": 0,
+      "invoices_paid": 0,
+      "average_invoice_value": 0.0,
+      "by_client": {}
+    },
+    "expenses": {
+      "total": 0.0,
+      "count": 0,
+      "by_category": {},
+      "average_expense": 0.0
+    },
+    "cash_flow": {
+      "net": 0.0,
+      "receivables": 0.0,
+      "payables": 0.0
+    },
+    "outstanding": {
+      "invoices": 0,
+      "total_amount": 0.0
+    }
+  },
+  "social_media": {
+    "period": {
+      "start": "2026-03-21",
+      "end": "2026-03-28",
+      "days": 7
+    },
+    "facebook": {
+      "posts": 0,
+      "total_engagement": 0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "reach": 0,
+      "impressions": 0,
+      "engagement_rate": 0.0
+    },
+    "instagram": {
+      "posts": 0,
+      "total_engagement": 0,
+      "likes": 0,
+      "comments": 0,
+      "saves": 0,
+      "reach": 0,
+      "impressions": 0,
+      "engagement_rate": 0.0,
+      "follower_growth": 0
+    },
+    "top_content": [],
+    "response_times": {
+      "average_minutes": 0,
+      "messages_responded": 0
+    }
+  },
+  "calendar": {
+    "period": {
+      "start": "2026-03-21",
+      "end": "2026-03-28",
+      "days": 7
+    },
+    "time_utilization": {
+      "total_hours": 168,
+      "meeting_hours": 0.0,
+      "free_hours": 0.0,
+      "utilization_rate": 0.0
+    },
+    "meetings": {
+      "total": 0,
+      "average_duration_minutes": 0,
+      "by_day_of_week": {}
+    },
+    "working_hours": {
+      "typical_start": "09:00",
+      "typical_end": "17:00",
+      "average_hours_per_day": 8.0
+    },
+    "availability": {
+      "next_available_slot": null,
+      "busy_percentage": 0.0
+    }
+  },
+  "email": {
+    "period": {
+      "start": "2026-03-21",
+      "end": "2026-03-28",
+      "days": 7
+    },
+    "volume": {
+      "received": 0,
+      "sent": 0,
+      "processed": 0
+    },
+    "response_times": {
+      "average_minutes": 0,
+      "median_minutes": 0,
+      "within_1_hour": 0,
+      "within_24_hours": 0
+    },
+    "categories": {
+      "urgent": 0,
+      "normal": 0,
+      "low_priority": 0
+    }
+  },
+  "tasks": {
+    "period": {
+      "start": "2026-03-21",
+      "end": "2026-03-28",
+      "days": 7
+    },
+    "tasks": {
+      "created": 0,
+      "completed": 0,
+      "in_progress": 0,
+      "completion_rate": 0.0
+    },
+    "cycle_times": {
+      "average_hours": 0.0,
+      "median_hours": 0.0
+    },
+    "by_category": {}
+  },
+  "system_health": {
+    "timestamp": "2026-03-28T17:50:50.136707",
+    "watchers": {
+      "gmail": {
+        "status": "unknown",
+        "last_check": null
+      },
+      "whatsapp": {
+        "status": "unknown",
+        "last_check": null
+      },
+      "linkedin": {
+        "status": "unknown",
+        "last_check": null
+      },
+      "facebook": {
+        "status": "unknown",
+        "last_check": null
+      },
+      "instagram": {
+        "status": "unknown",
+        "last_check": null
+      },
+      "accounting": {
+        "status": "unknown",
+        "last_check": null
+      }
+    },
+    "mcp_servers": {
+      "email": {
+        "status": "unknown"
+      },
+      "odoo": {
+        "status": "unknown"
+      },
+      "social": {
+        "status": "unknown"
+      },
+      "browser": {
+        "status": "unknown"
+      }
+    },
+    "errors": {
+      "last_24h": 0,
+      "critical": 0
+    },
+    "uptime": {
+      "percentage": 0.0,
+      "downtime_minutes": 0
+    }
+  }
+}

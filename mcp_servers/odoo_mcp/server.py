@@ -22,8 +22,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Load environment variables
-env_path = os.path.expanduser('~/AI_Employee_Vault/.env.gold')
+# Load environment variables from project root
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+env_path = os.path.join(project_root, '.env.gold')
 if os.path.exists(env_path):
     load_dotenv(env_path)
     logger.info(f"Loaded environment from {env_path}")
