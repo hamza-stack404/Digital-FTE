@@ -15,13 +15,17 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, List, Any
 
-# Configure logging
+# Configure logging with UTF-8 encoding for Windows compatibility
+import io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler(os.path.expanduser('~/AI_Employee_Vault/Logs/orchestrator_gold.log')),
-        logging.StreamHandler()
+        logging.FileHandler(os.path.expanduser('~/AI_Employee_Vault/Logs/orchestrator_gold.log'), encoding='utf-8'),
+        logging.StreamHandler(sys.stdout)
     ]
 )
 logger = logging.getLogger(__name__)

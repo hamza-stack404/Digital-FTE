@@ -116,3 +116,11 @@ htmlcov/
 
 # Claude Code
 .claude/settings.local.json
+
+# Project logs (not in Vault)
+Logs/*.log
+Logs/**/*.log
+
+# Generated briefings and data cache
+Vault/Briefings/*.md
+Vault/Business_Intelligence/data_cache/*.json
